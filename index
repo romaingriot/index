@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculateur de Charge d'Entrainement</title>
+
+<style>
+/* --- DEBUT CSS --- */
+body {
+font-family: sans-serif;
+background-color: #f4f4f9;
+color: #333;
+display: flex;
+justify-content: center;
+padding: 20px;
+}
+
+.conteneur {
+background: white;
+padding: 30px;
+border-radius: 10px;
+box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+width: 100%;
+max-width: 500px;
+}
+
+h1 {
+text-align: center;
+color: #007bff;
+margin-bottom: 30px;
+}
+
+/* Style par defaut pour les groupes (Question 1 et 3) */
+.question-groupe {
+margin-bottom: 20px;
+display: flex;
+flex-direction: column; /* Place l'input en dessous du label */
+}
+
+/* Style specifique pour le groupe du curseur (Question 2) */
+.question-groupe.curseur {
+flex-direction: row; /* Alignement du curseur et de la valeur cote a cote */
+align-items: center;
+}
+
+label {
+font-weight: bold;
+margin-bottom: 5px;
+}
+
+input[type="number"],
+select,
+button {
+padding: 10px;
+border-radius: 5px;
+border: 1px solid #ccc;
+font-size: 16px;
+}
+
+/* Style specifique pour le curseur */
+input[type="range"] {
+width: 80%;
+margin-right: 10px;
+}
+
+#valeur-pourcentage {
+font-size: 1.5em;
+font-weight: bold;
+width: 60px;
+text-align: right;
+}
+
+/* Couleurs du pourcentage */
+.pourcentage-vert {
+color: green;
+}
+
+.pourcentage-orange {
+color: orange;
+}
+
+.pourcentage-rouge {
+color: red;
+}
+
+button {
+background-color: #28a745;
+color: white;
+border: none;
+cursor: pointer;
+margin-top: 10px;
+transition: background-color 0.3s;
+}
+
+button:hover {
+background-color: #218838;
+}
+
+.resultats {
+margin-top: 20px;
+padding: 15px;
+border: 1px solid #eee;
+background-color: #e9ecef;
+border-radius: 5px;
+}
+
+.resultats p {
+margin: 5px 0;
+}
+
+.resultats strong {
+color: #007bff;
+}
+
+.repartition-tableau {
+width: 100%;
+border-collapse: collapse;
+margin-top: 10px;
+}
+
+.repartition-tableau th,
+.repartition-tableau td {
+border: 1px solid #ccc;
+padding: 8px;
+text-align: center;
+}
+
+.repartition-tableau th {
+background-color: #ddd;
+}
+/* --- FIN CSS --- */
+</style>
+</head>
+<body>
+<div class="conteneur">
+<h1>??? Calculateur de Charge</h1>
+
+<div class="question-groupe">
+<label for="rm">Quelle est votre Repetition Maximale (RM)?</label>
+<input type="number" id="rm" min="0" value="0">
+</div>
+
+<div class="question-groupe curseur">
+<label for="pourcentage">A quel pourcentage de charge voulez vous travailler?</label>
+<input type="range" id="pourcentage" min="30" max="100" step="5" value="50">
+<span id="valeur-pourcentage" class="pourcentage-vert">50%</span>
+</div>
+
+<div class="question-groupe">
+<label for="barre">Quel est le poids de la barre utilisee?</label>
+<select id="barre">
+<option value="0">0 kg</option>
+<option value="2">2 kg</option>
+<option value="6">6 kg</option>
+<option value="8">8 kg</option>
+<option value="9">9 kg</option>
+<option value="11">11 kg</option>
+</select>
+</div>
+
+<button onclick="calculerCharge()">Calculer</button>
+
+<hr>
+
+<div id="resultats" class="resultats">
+</div>
+
+</div>
+
+<script>
+/* --- DEBUT JAVASCRIPT --- */
+// Poids de disques disponibles (par cote)
+// Note: L'ordre ici est decroissant pour le calcul (algorithme glouton),
+// mais le tableau final sera trie par poids croissant.
+const POIDS_DISQUES_POSSIBLES = [10, 5, 3, 2.5, 2, 1, 0.5];
+
+// Element du curseur et de l'affichage du pourcentage
+const curseurPourcentage = document.getElementById('pourcentage');
+const valeurPourcentageSpan = document.getElementById('valeur-pourcentage');
+
+// Met a jour l'affichage et la couleur du pourcentage
+function mettreAJourPourcentage() {
+const pourcentage = parseInt(curseurPourcentage.value);
+valeurPourcentageSpan.textContent = `${pourcentage}%`;
+valeurPourcentageSpan.className = ''; // Reset class
+
+if (pourcentage >= 30 && pourcentage <= 65) {
+valeurPourcentageSpan.classList.add('pourcentage-vert');
+} else if (pourcentage >= 70 && pourcentage <= 85) {
+valeurPourcentageSpan.classList.add('pourcentage-orange');
+} else if (pourcentage >= 90 && pourcentage <= 100) {
+valeurPourcentageSpan.classList.add('pourcentage-rouge');
+}
+}
+
+// Ecouteur d'evenement pour mettre a jour en temps reel
+curseurPourcentage.addEventListener('input', mettreAJourPourcentage);
+
+// Initialiser l'affichage au chargement de la page
+document.addEventListener('DOMContentLoaded', mettreAJourPourcentage);
+
+
+// Fonction principale de calcul
+function calculerCharge() {
+const rm = parseFloat(document.getElementById('rm').value) || 0;
+const pourcentage = parseInt(curseurPourcentage.value) / 100;
+const poidsBarre = parseFloat(document.getElementById('barre').value);
+const resultatsDiv = document.getElementById('resultats');
+
+// Verifier si RM est defini
+if (rm <= 0) {
+resultatsDiv.innerHTML = '<p style="color:red;">Veuillez entrer une RM (Repetition Maximale) valide (> 0).</p>';
+return;
+}
+
+// Calcul de la charge totale a soulever (Arondi au 0.5 kg le plus proche)
+const chargeASoulever = Math.round((rm * pourcentage) * 2) / 2;
+
+let htmlResultats = `<h2>Resultats du Calcul</h2>`;
+
+if (poidsBarre === 0) {
+// Cas 1: Barre de 0 kg
+htmlResultats += `<p>La charge a soulever est de: <strong>${chargeASoulever.toFixed(1)} kg</strong></p>`;
+
+} else {
+// Cas 2: Barre avec un poids > 0
+const chargeAAjouter = chargeASoulever - poidsBarre;
+const poidsParCote = chargeAAjouter / 2;
+
+if (chargeAAjouter < 0) {
+// La charge calculee est inferieure au poids de la barre
+htmlResultats += `<p style="color:orange;">**Alerte:** La charge a soulever (${chargeASoulever.toFixed(1)} kg) est inferieure au poids de la barre (${poidsBarre.toFixed(1)} kg). Vous souleverez <strong>${poidsBarre.toFixed(1)} kg</strong> (uniquement la barre).</p>`;
+
+} else {
+// Affichage des resultats detailles
+htmlResultats += `<p>Charge totale a soulever (RM * %): <strong>${chargeASoulever.toFixed(1)} kg</strong></p>`;
+htmlResultats += `<p>Poids de la barre utilisee: <strong>${poidsBarre.toFixed(1)} kg</strong></p>`;
+htmlResultats += `<p>Charge a ajouter sur la barre: <strong>${chargeAAjouter.toFixed(1)} kg</strong></p>`;
+htmlResultats += `<p>Poids theorique de chaque cote: <strong>${poidsParCote.toFixed(1)} kg</strong></p>`;
+
+// Calcul et affichage de la repartition des disques
+if (poidsParCote > 0) {
+const repartition = calculerRepartitionDisques(poidsParCote);
+htmlResultats += genererTableauRepartition(repartition);
+}
+}
+}
+
+resultatsDiv.innerHTML = htmlResultats;
+}
+
+// Fonction pour calculer la repartition des disques
+function calculerRepartitionDisques(poidsCible) {
+let reste = poidsCible;
+const repartition = {}; // {poids: nombre}
+
+for (const poids of POIDS_DISQUES_POSSIBLES) {
+if (reste >= poids) {
+const nombre = Math.floor(reste / poids);
+
+if (nombre > 0) {
+repartition[poids] = nombre;
+reste = reste - (nombre * poids);
+// Arondir pour eviter les erreurs de virgule flottante
+reste = Math.round(reste * 10) / 10;
+}
+}
+}
+
+// Le message d'alerte sur le reste est supprime ici,
+// meme si 'reste' n'est pas utilise.
+
+return repartition;
+}
+
+// Fonction pour generer le tableau HTML
+function genererTableauRepartition(repartition) {
+let tableau = `
+<h3>Repartition des disques (par cote)</h3>
+<table class="repartition-tableau">
+<thead>
+<tr>
+<th>Poids du Disque (kg)</th>
+<th>Nombre de Disques (par cote)</th>
+</tr>
+</thead>
+<tbody>
+`;
+
+// 1. Recuperer les cles (poids) de l'objet repartition
+const poidsKeys = Object.keys(repartition).map(Number);
+
+// 2. Trier les poids par ordre croissant
+poidsKeys.sort((a, b) => a - b);
+
+// 3. Generer les lignes du tableau avec l'ordre trie
+for (const poids of poidsKeys) {
+// On utilise toFixed(1) pour l'affichage (ex: 0.5 au lieu de 0.5)
+tableau += `
+<tr>
+<td>${poids.toFixed(1)} kg</td>
+<td>${repartition[poids]}</td>
+</tr>
+`;
+}
+
+tableau += `
+</tbody>
+</table>
+`;
+
+return tableau;
+}
+/* --- FIN JAVASCRIPT --- */
+</script>
+</body>
+</html>
